@@ -1,6 +1,6 @@
 # Smart Energy Meter
 
-An STM32 classroom prototype that samples AC voltage and current and displays RMS voltage, RMS current, and real power on a 16×2 I²C LCD. The same measurements are sent over serial at 115200 baud.
+An STM32 classroom prototype that samples AC voltage and current and displays RMS voltage, RMS current, and real power on a 16×2 I²C LCD. The firmware is written in bare-metal C. It also sends the readings over serial at 115200 baud.
 
 ## How it works
 
@@ -14,42 +14,34 @@ flowchart LR
 
 At startup, the firmware estimates a baseline offset for each sensor. It then samples both analog inputs over 200 ms windows. It computes RMS voltage and current from the mean squares of the centered samples, and estimates real power from the mean of the paired voltage and current products.
 
-| Component | Firmware role |
-| --- | --- |
-| STM32 | Samples two analog inputs at 12-bit resolution and computes the readings |
-| ACS712 | Current sensor read on `A0` (`PA0` on the reference board) |
-| ZMPT101B | Voltage sensor read on `A1` (`PA1` on the reference board) |
-| 16×2 I²C LCD | Shows voltage, current, and power. The sketch uses address `0x27` |
-
 ## Build the firmware
 
-The sketch compiled with Arduino CLI 1.5.1 for **Blue Pill F103C8** using STM32 Arduino core **2.12.0** and LiquidCrystal I2C **1.1.2**. The library declares AVR support and emits an architecture warning during compilation. The build completed successfully, and the LCD and sensors still need testing on hardware.
+The reference target is **Blue Pill STM32F103C8** with the internal 8 MHz HSI clock, 64 KiB of flash, and 20 KiB of RAM. The original report does not establish the exact chip variant. Confirm the chip marking before flashing.
 
-The original report does not establish the exact chip variant, so check the marking on your board before selecting a target for upload.
-
-### Arduino IDE 2
-
-1. Install [STM32 support for Arduino](https://github.com/stm32duino/Arduino_Core_STM32/wiki/Getting-Started) using Boards Manager. Select version **2.12.0** for the reference build.
-2. In Library Manager, install **LiquidCrystal I2C 1.1.2** by Frank de Brabander.
-3. Open [SmartEnergyMeter.ino](firmware/SmartEnergyMeter/SmartEnergyMeter.ino), select **Generic STM32F1 series** and **BluePill F103C8**, and click **Verify**.
-
-### Arduino CLI
-
-Run these commands from the repository root:
+Install GNU Make and the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) for `arm-none-eabi`, including Newlib Nano. From the repository root run:
 
 ```sh
-stm32_index='https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json'
-arduino-cli core update-index --additional-urls "$stm32_index"
-arduino-cli core install STMicroelectronics:stm32@2.12.0 --additional-urls "$stm32_index"
-arduino-cli lib install 'LiquidCrystal I2C@1.1.2'
-arduino-cli compile --fqbn 'STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8' firmware/SmartEnergyMeter
+make
 ```
+
+The build creates `build/smart-energy-meter.elf` and `build/smart-energy-meter.bin`. For an SWD programmer, load the ELF or write the binary at `0x08000000` and reset the board. Ensure the board is configured to boot user flash. The build was verified with Arm GCC 14.2.1. Flashing and the physical sensors and display still need bench testing.
+
+## Reference pin assignments
+
+| Component | Assignment |
+| --- | --- |
+| ACS712 current sensor | `PA0 / ADC1_IN0`. The calibration assumes the original 3:1 voltage divider |
+| ZMPT101B voltage sensor | `PA1 / ADC1_IN1` |
+| 16×2 LCD PCF8574 backpack | `PB6` SCL, `PB7` SDA, 7-bit address `0x27` |
+| Serial output | `PA9 / USART1_TX`, 115200 baud, 8N1, 3.3 V UART logic |
+
+If the LCD does not respond, the firmware continues reporting readings over serial. Confirm your backpack pin mapping, address, and pull-up voltages before connecting it. See [ST's reference manual](https://www.st.com/resource/en/reference_manual/cd00171190-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf) for the STM32 peripheral details.
 
 ## Prototype scope
 
-- The sketch was recovered from the project report. This copy explicitly selects 12-bit ADC reads and starts without waiting for a serial connection. It retains the original measurement formulas and calibration constants.
-- The sensor scaling values are specific to the prototype. Bench validation is needed for the ADC input range, sensor calibration, and the error from sampling the channels sequentially. Use an isolated, low-voltage setup for bench tests. Keep mains voltage off solderless breadboards and STM32 pins.
-- The available firmware covers voltage, current, and real power. Energy accumulation in Wh or kWh, wireless telemetry, and cloud logging were discussed in the report but are outside the recovered sketch.
+- The C firmware ports the 12-bit ADC measurements, sensor scaling, and LCD display from the original sketch. Firmware startup and the ADC, UART, and LCD drivers are included in the C sources. The original Arduino version is available in the Git history.
+- Start with zero measurement inputs when the firmware estimates sensor offsets. Confirm the ADC input range, calibration constants, and the power measurement error from sequential sampling on the bench. Use an isolated low-voltage source for testing. Keep mains voltage off solderless breadboards and STM32 pins.
+- The available firmware covers voltage, current, and real power. Energy accumulation in Wh or kWh, wireless telemetry, and cloud logging were discussed in the report and remain outside the firmware scope.
 
 ## Credits
 
