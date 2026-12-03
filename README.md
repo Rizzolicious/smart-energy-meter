@@ -1,6 +1,6 @@
 # Smart Energy Meter
 
-An STM32 classroom prototype that samples AC voltage and current and displays RMS voltage, RMS current, and real power on a 16×2 I²C LCD. The firmware is written in bare-metal C. It also sends the readings over serial at 115200 baud.
+Smart energy meter prototype written in bare-metal C for STM32F103. Measures RMS voltage, RMS current, and real power with ZMPT101B and ACS712 sensors, with live output on an I²C LCD and over serial at 115200 baud.
 
 ## How it works
 
