@@ -1,0 +1,17 @@
+# Local system and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Arduino build outputs
+build/
+*.bin
+*.elf
+*.hex
+*.map
+
+# Local project material
+/REPORT ENERGY.docx
+*-backups/
+*.kicad_prl
